@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Motor Controller</title>
+<style>
+  :root {
+    --bg:      #0f1117;
+    --bg2:     #181c27;
+    --bg3:     #1e2333;
+    --border:  #2a2f45;
+    --border2: #353b55;
+    --txt:     #e8eaf0;
+    --txt2:    #8891b0;
+    --txt3:    #4a5275;
+    --info:    #4c9cf0;
+    --info-bg: #162340;
+    --info-bd: #1e3a6a;
+    --ok:      #3ecf7a;
+    --ok-bg:   #0d2820;
+    --ok-bd:   #1a4a35;
+    --danger:  #f05c5c;
+    --dan-bg:  #2a1212;
+    --dan-bd:  #5a1e1e;
+    --warn:    #f0b842;
+    --warn-bg: #2a1f08;
+    --warn-bd: #5a4012;
+    --radius:  10px;
+    --radius-sm: 7px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--txt); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 14px; padding: 12px; min-height: 100vh; }
+  input, button { font-family: inherit; }
+  input[type=number], input[type=text] {
+    background: var(--bg); border: 0.5px solid var(--border2);
+    border-radius: var(--radius-sm); color: var(--txt);
+    padding: 6px 9px; font-size: 13px; width: 100%; outline: none;
+  }
+  input[type=range] { width: 100%; accent-color: var(--info); }
+
+  .card { background: var(--bg2); border: 0.5px solid var(--border); border-radius: var(--radius); padding: 12px; }
+  .lbl { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .1em; color: var(--txt2); display: block; margin-bottom: 8px; }
+
+  .btn { border-radius: var(--radius-sm); font-size: 12px; font-weight: 500; padding: 7px 13px; cursor: pointer; user-select: none; border: 0.5px solid var(--border2); background: transparent; color: var(--txt); }
+  .btn-info    { border-color: var(--info-bd); background: var(--info-bg); color: var(--info); }
+  .btn-ok      { border-color: var(--ok-bd);   background: var(--ok-bg);   color: var(--ok); }
+  .btn-danger  { border-color: var(--dan-bd);  background: var(--dan-bg);  color: var(--danger); }
+  .btn-warn    { border-color: var(--warn-bd); background: var(--warn-bg); color: var(--warn); }
+  .btn-dashed  { border-style: dashed; }
+  .btn:disabled { opacity: 0.35; cursor: default; }
+
+  /* Header */
+  #header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+  #hdr-left { display: flex; align-items: center; gap: 8px; }
+  #dot { width: 9px; height: 9px; border-radius: 50%; background: var(--txt3); flex-shrink: 0; }
+  #simtag { font-size: 10px; padding: 2px 8px; border-radius: 999px; background: var(--warn-bg); color: var(--warn); font-weight: 600; display: none; }
+
+  /* Encoder panel */
+  .pos-row { display: flex; align-items: baseline; justify-content: space-between; padding: 8px 10px; margin-bottom: 6px; background: var(--bg3); border: 0.5px solid var(--border); border-radius: var(--radius-sm); }
+  .pos-ax  { font-size: 11px; font-weight: 600; color: var(--txt2); text-transform: uppercase; min-width: 16px; }
+  .pos-val { font-family: 'SF Mono', 'Fira Code', monospace; font-size: 20px; font-weight: 500; letter-spacing: -.02em; }
+  .pos-unit{ font-size: 11px; color: var(--txt3); }
+
+  /* Mode tabs */
+  #tabs { display: flex; gap: 5px; padding: 4px; background: var(--bg2); border: 0.5px solid var(--border); border-radius: var(--radius); margin-bottom: 10px; }
+  .tab { flex: 1; padding: 7px 0; border-radius: var(--radius-sm); border: 1px solid transparent; background: transparent; color: var(--txt2); font-size: 12px; font-weight: 400; cursor: pointer; }
+  .tab.on { border-color: var(--info-bd); background: var(--info-bg); color: var(--info); font-weight: 500; }
+
+  /* D-pad */
+  #dpad { display: grid; grid-template-columns: repeat(3, 54px); grid-template-rows: repeat(3, 54px); gap: 6px; justify-content: center; margin: 8px 0 10px; }
+  .dirb { width: 54px; height: 54px; border: 1.5px solid var(--border2); border-radius: var(--radius-sm); background: var(--bg3); color: var(--txt); font-size: 20px; cursor: pointer; user-select: none; display: flex; align-items: center; justify-content: center; touch-action: none; -webkit-user-select: none; }
+  .dirb.on { border-color: var(--info-bd); background: var(--info-bg); color: var(--info); }
+  .stopb { width: 54px; height: 54px; border: 1.5px solid var(--dan-bd); border-radius: var(--radius-sm); background: var(--dan-bg); color: var(--danger); font-size: 11px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .axis-labels { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; margin-top: 6px; font-size: 10px; color: var(--txt3); text-align: center; }
+
+  /* Seq list */
+  .seq-item { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border: 0.5px solid var(--border); border-radius: var(--radius-sm); font-size: 12px; background: var(--bg3); margin-bottom: 4px; }
+  .seq-item.active { border-color: var(--info-bd); background: var(--info-bg); }
+
+  /* Memory slots */
+  .slot-box { border: 0.5px solid var(--border); border-radius: var(--radius-sm); background: var(--bg3); overflow: hidden; margin-bottom: 7px; }
+  .slot-hdr { display: flex; align-items: center; padding: 7px 9px; gap: 6px; }
+  .slot-foot{ display: flex; align-items: center; padding: 5px 9px; border-top: 0.5px solid var(--border); gap: 5px; }
+
+  /* Log */
+  #log { max-height: 120px; overflow-y: auto; font-family: 'SF Mono', 'Fira Code', monospace; font-size: 11px; }
+  .log-row { display: flex; gap: 9px; padding: 1px 0; }
+  .log-ts  { color: var(--txt3); min-width: 58px; font-size: 10px; flex-shrink: 0; }
+
+  /* Layout: stacked on mobile, 3-col on wide screens */
+  #main { display: flex; flex-direction: column; gap: 10px; }
+  @media (min-width: 720px) {
+    #main { display: grid; grid-template-columns: 190px 1fr 205px; align-items: start; }
+  }
+
+  /* iOS tap highlight off */
+  * { -webkit-tap-highlight-color: transparent; }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div id="header" class="card">
+  <div id="hdr-left">
+    <div id="dot"></div>
+    <span style="font-weight:600;font-size:14px;">Motor Controller</span>
+    <span id="simtag">SIMULATION</span>
+  </div>
+  <div style="display:flex;align-items:center;gap:9px;">
+    <span id="btlbl" style="font-size:12px;color:var(--txt3);">Disconnected</span>
+    <button id="btbtn" class="btn btn-info" onclick="toggleBt()">Connect via BT</button>
+  </div>
+</div>
+
+<!-- 3-column main -->
+<div id="main">
+
+  <!-- LEFT: encoder + speed + home -->
+  <div style="display:flex;flex-direction:column;gap:10px;">
+
+    <div class="card">
+      <span class="lbl">Encoder Position</span>
+      <div class="pos-row"><span class="pos-ax">X</span><span class="pos-val" id="px">0.00</span><span class="pos-unit">°</span></div>
+      <div class="pos-row"><span class="pos-ax">Y</span><span class="pos-val" id="py">0.00</span><span class="pos-unit">°</span></div>
+      <div class="pos-row" style="margin-bottom:0;"><span class="pos-ax">Z</span><span class="pos-val" id="pz">0.00</span><span class="pos-unit">°</span></div>
+    </div>
+
+    <div class="card">
+      <span class="lbl">Speed: <span id="spdv">5</span></span>
+      <input type="range" min="1" max="10" value="5" oninput="spd=+this.value;document.getElementById('spdv').textContent=spd;">
+      <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--txt3);margin-top:3px;"><span>Slow</span><span>Fast</span></div>
+    </div>
+
+    <button class="btn" style="width:100%;padding:9px 0;font-size:13px;" onclick="goHome()">⌂ Home (0, 0, 0)</button>
+  </div>
+
+  <!-- CENTER: mode tabs + panels -->
+  <div>
+    <div id="tabs">
+      <button class="tab on" id="tm" onclick="setMode('manual')">Manual Mode</button>
+      <button class="tab"    id="ts" onclick="setMode('seq')">Sequential Mode</button>
+    </div>
+
+    <!-- Manual panel -->
+    <div id="pman" class="card">
+      <span class="lbl">Hold to rotate — release to stop</span>
+      <div id="dpad">
+        <div></div>
+        <button class="dirb" id="bu" onpointerdown="pr('up')"    onpointerup="rl()" onpointerleave="rl()" oncontextmenu="return false">↑</button>
+        <button class="dirb" id="bf" onpointerdown="pr('fwd')"   onpointerup="rl()" onpointerleave="rl()" oncontextmenu="return false">⟳</button>
+        <button class="dirb" id="bl" onpointerdown="pr('left')"  onpointerup="rl()" onpointerleave="rl()" oncontextmenu="return false">←</button>
+        <button class="stopb"        onpointerdown="estop()"                                               oncontextmenu="return false">STOP</button>
+        <button class="dirb" id="br" onpointerdown="pr('right')" onpointerup="rl()" onpointerleave="rl()" oncontextmenu="return false">→</button>
+        <div></div>
+        <button class="dirb" id="bd" onpointerdown="pr('down')"  onpointerup="rl()" onpointerleave="rl()" oncontextmenu="return false">↓</button>
+        <button class="dirb" id="bb" onpointerdown="pr('back')"  onpointerup="rl()" onpointerleave="rl()" oncontextmenu="return false">⟲</button>
+      </div>
+      <div class="axis-labels">
+        <span>← → X-axis</span><span>↑ ↓ Z-axis</span><span>⟳ ⟲ Y-axis</span>
+      </div>
+    </div>
+
+    <!-- Sequential panel -->
+    <div id="pseq" class="card" style="display:none;">
+      <span class="lbl">Add step to sequence</span>
+
+      <!-- F row -->
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;padding:8px 10px;background:var(--ok-bg);border:0.5px solid var(--ok-bd);border-radius:var(--radius-sm);">
+        <span style="font-family:monospace;font-size:20px;font-weight:700;color:var(--ok);min-width:18px;">F</span>
+        <div style="flex:1;">
+          <div style="font-size:10px;color:var(--txt2);text-transform:uppercase;letter-spacing:.08em;margin-bottom:3px;">Forward distance</div>
+          <input id="sf" type="number" step="1" value="0" min="0" placeholder="e.g. 25">
+        </div>
+        <span style="font-size:10px;color:var(--txt3);">units</span>
+      </div>
+
+      <!-- B row -->
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;padding:8px 10px;background:var(--dan-bg);border:0.5px solid var(--dan-bd);border-radius:var(--radius-sm);">
+        <span style="font-family:monospace;font-size:20px;font-weight:700;color:var(--danger);min-width:18px;">B</span>
+        <div style="flex:1;">
+          <div style="font-size:10px;color:var(--txt2);text-transform:uppercase;letter-spacing:.08em;margin-bottom:3px;">Backward distance</div>
+          <input id="sb" type="number" step="1" value="0" min="0" placeholder="e.g. 10">
+        </div>
+        <span style="font-size:10px;color:var(--txt3);">units</span>
+      </div>
+
+      <!-- Y row -->
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;padding:8px 10px;background:var(--info-bg);border:0.5px solid var(--info-bd);border-radius:var(--radius-sm);">
+        <span style="font-family:monospace;font-size:20px;font-weight:700;color:var(--info);min-width:18px;">Y</span>
+        <div style="flex:1;">
+          <div style="font-size:10px;color:var(--txt2);text-transform:uppercase;letter-spacing:.08em;margin-bottom:3px;">Y-axis distance</div>
+          <input id="sy" type="number" step="1" value="0" placeholder="e.g. 5">
+        </div>
+        <span style="font-size:10px;color:var(--txt3);">units</span>
+      </div>
+
+      <div style="display:flex;gap:6px;margin-bottom:12px;">
+        <button class="btn" style="flex:1;" onclick="addSeqIn()">+ Add Step</button>
+      </div>
+      <div id="seqlist" style="max-height:160px;overflow-y:auto;margin-bottom:10px;">
+        <div style="font-size:12px;color:var(--txt3);text-align:center;padding:1rem 0;">No positions queued</div>
+      </div>
+      <div style="display:flex;gap:6px;">
+        <button id="srbtn" class="btn btn-ok" style="flex:1;padding:8px 0;" onclick="toggleSeq()">▶ Run (0 steps)</button>
+        <button id="scbtn" class="btn" style="padding:8px 10px;display:none;" onclick="clrSeq()">Clear</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT: Memory slots -->
+  <div class="card">
+    <span class="lbl">Memory Slots</span>
+    <div id="slots"></div>
+    <button class="btn btn-dashed" style="width:100%;padding:7px 0;font-size:11px;margin-top:4px;" onclick="addSlot()">+ Add Slot</button>
+  </div>
+
+</div>
+
+<!-- COMMAND LOG -->
+<div class="card" style="margin-top:10px;">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+    <span class="lbl" style="margin:0;">Command Log</span>
+    <button style="font-size:11px;border:none;background:none;color:var(--txt3);cursor:pointer;" onclick="clrLog()">Clear</button>
+  </div>
+  <div id="log"></div>
+</div>
+
+<script>
+// ─── BLE UUIDs — DSD TECH HM-10 (FFE0 service / FFE1 characteristic) ──────────
+const SVC_UUID = '0000ffe0-0000-1000-8000-00805f9b34fb';
+const CMD_UUID = '0000ffe1-0000-1000-8000-00805f9b34fb';
+
+// ─── State ────────────────────────────────────────────────────────────────────
+let pos = {x:0,y:0,z:0}, spd = 5, held = null;
+let slots = [
+  {id:0, name:'Home',       pos:{x:0,y:0,z:0}},
+  {id:1, name:'Position A', pos:null},
+  {id:2, name:'Position B', pos:null},
+  {id:3, name:'Position C', pos:null},
+];
+let seq=[], seqRunning=false, seqIdx=-1, seqAbort=false, nextSid=4;
+let logs=[], logId=0, cmdChar=null, btDev=null, holdTimer=null;
+
+// ─── Log ──────────────────────────────────────────────────────────────────────
+const lc = {cmd:'var(--txt)',ok:'var(--ok)',err:'var(--danger)',warn:'var(--warn)',info:'var(--txt2)'};
+function addLog(m,k='cmd'){
+  logs.push({id:logId++,t:new Date(),m,k});
+  if(logs.length>200) logs.shift();
+  const el=document.getElementById('log');
+  el.innerHTML=logs.map(e=>`<div class="log-row"><span class="log-ts">${e.t.toTimeString().slice(0,8)}</span><span style="color:${lc[e.k]||lc.cmd};">${e.m}</span></div>`).join('');
+  if(!held) el.lastElementChild?.scrollIntoView({behavior:'smooth'});
+}
+function clrLog(){ logs=[]; document.getElementById('log').innerHTML=''; }
+
+// ─── BLE send ─────────────────────────────────────────────────────────────────
+async function sendCmd(cmd){
+  addLog('→ '+cmd,'cmd');
+  if(cmdChar){
+    try{
+      const data = new TextEncoder().encode(cmd);
+      // HM-10 uses write-without-response
+      await cmdChar.writeValueWithoutResponse(data);
+    }catch(e){ addLog('Write err: '+e.message,'err'); }
+  }
+}
+
+// ─── Bluetooth connect/disconnect ─────────────────────────────────────────────
+async function toggleBt(){
+  const btn=document.getElementById('btbtn'), lbl=document.getElementById('btlbl'), dot=document.getElementById('dot'), sim=document.getElementById('simtag');
+  if(btn.dataset.state==='on'){
+    btDev?.gatt?.disconnect(); cmdChar=null; btn.dataset.state='';
+    dot.style.background='var(--txt3)'; lbl.style.color='var(--txt3)'; lbl.textContent='Disconnected';
+    btn.className='btn btn-info'; btn.textContent='Connect via BT'; sim.style.display='none';
+    addLog('Disconnected.','info'); return;
+  }
+  lbl.textContent='Connecting…'; lbl.style.color='var(--warn)'; dot.style.background='var(--warn)';
+  addLog('Scanning for BT devices…','info');
+
+  const done=(isSim)=>{
+    dot.style.background='var(--ok)'; lbl.style.color='var(--ok)';
+    lbl.textContent=isSim?'Simulation active':'Device connected';
+    btn.textContent='Disconnect'; btn.dataset.state='on'; btn.className='btn btn-danger';
+    sim.style.display=isSim?'':'none';
+  };
+
+  if(!navigator?.bluetooth){ addLog('Web Bluetooth not available → Simulation mode.','warn'); done(true); return; }
+  try{
+    btDev=await navigator.bluetooth.requestDevice({
+      filters: [{services: [SVC_UUID]}],
+      optionalServices: [SVC_UUID]
+    });
+    btDev.addEventListener('gattserverdisconnected',()=>{
+      dot.style.background='var(--txt3)'; lbl.textContent='Disconnected';
+      btn.dataset.state=''; cmdChar=null; addLog('Device disconnected.','warn');
+    });
+    const srv = await btDev.gatt.connect();
+    const svc = await srv.getPrimaryService(SVC_UUID);
+    cmdChar   = await svc.getCharacteristic(CMD_UUID);
+    // FFE1 also supports notifications — subscribe for incoming data (encoder feedback)
+    try{
+      await cmdChar.startNotifications();
+      cmdChar.addEventListener('characteristicvaluechanged', e=>{
+        const raw = new TextDecoder().decode(e.target.value).trim();
+        addLog('← '+raw, 'info');
+        // If Arduino sends "x,y,z" position string, update encoder display
+        const parts = raw.split(',').map(Number);
+        if(parts.length===3 && parts.every(n=>!isNaN(n))){
+          pos={x:parts[0],y:parts[1],z:parts[2]}; renderPos();
+        }
+      });
+    }catch(ne){ addLog('Notify not available (read-only feedback disabled)','warn'); }
+    done(false); addLog('Connected: '+btDev.name,'ok');
+  }catch(e){ addLog('BT error: '+e.message,'err'); addLog('Simulation mode active.','warn'); done(true); }
+}
+
+// ─── Position display ─────────────────────────────────────────────────────────
+function renderPos(){
+  document.getElementById('px').textContent=pos.x.toFixed(2);
+  document.getElementById('py').textContent=pos.y.toFixed(2);
+  document.getElementById('pz').textContent=pos.z.toFixed(2);
+}
+
+// ─── Mode tabs ────────────────────────────────────────────────────────────────
+function setMode(m){
+  document.getElementById('tm').className='tab'+(m==='manual'?' on':'');
+  document.getElementById('ts').className='tab'+(m==='seq'?' on':'');
+  document.getElementById('pman').style.display=m==='manual'?'':'none';
+  document.getElementById('pseq').style.display=m==='seq'?'':'none';
+}
+
+// ─── Manual hold-to-move ──────────────────────────────────────────────────────
+const DMAP={up:'u',down:'d',left:'l',right:'r',fwd:'f',back:'b'};
+function spdVal(){ return spd * 100; }
+function dirCmd(dir){
+  const v=spdVal();
+  return {up:'F'+v, down:'B'+v, left:'G'+v, right:'H'+v, fwd:'G'+v, back:'G'+v}[dir]||('MOVE:'+dir.toUpperCase()+',SPD:'+spd);
+}
+function pr(dir){
+  held=dir; sendCmd(dirCmd(dir));
+  Object.keys(DMAP).forEach(d=>{ const el=document.getElementById('b'+DMAP[d]); if(el) el.className='dirb'+(d===dir?' on':''); });
+  clearInterval(holdTimer);
+  const dv=spd*0.35;
+  holdTimer=setInterval(()=>{
+    if(!held) return;
+    if(dir==='up')    pos.z=+((pos.z+dv).toFixed(2));
+    if(dir==='down')  pos.z=+((pos.z-dv).toFixed(2));
+    if(dir==='left')  pos.x=+((pos.x-dv).toFixed(2));
+    if(dir==='right') pos.x=+((pos.x+dv).toFixed(2));
+    if(dir==='fwd')   pos.y=+((pos.y+dv).toFixed(2));
+    if(dir==='back')  pos.y=+((pos.y-dv).toFixed(2));
+    renderPos();
+    sendCmd(dirCmd(dir));
+  },35);
+}
+function rl(){ if(!held) return; held=null; clearInterval(holdTimer); sendCmd('STOP'); Object.values(DMAP).forEach(id=>{ const el=document.getElementById('b'+id); if(el) el.className='dirb'; }); }
+function estop(){ rl(); sendCmd('STOP'); }
+function goHome(){ pos={x:0,y:0,z:0}; renderPos(); sendCmd('HOME'); addLog('Homing to 0,0,0','info'); }
+
+// ─── Memory slots ─────────────────────────────────────────────────────────────
+function renderSlots(){
+  document.getElementById('slots').innerHTML=slots.map(sl=>`
+    <div class="slot-box">
+      <div class="slot-hdr">
+        <span style="flex:1;font-size:12px;font-weight:500;">${sl.name}</span>
+        <button class="btn btn-info" style="padding:2px 7px;font-size:10px;" onclick="saveSl(${sl.id})">Save</button>
+        <button class="btn" style="padding:2px 7px;font-size:10px;" onclick="renSl(${sl.id})">✎</button>
+      </div>
+      <div class="slot-foot">
+        ${sl.pos
+          ?`<span style="font-family:monospace;font-size:10px;color:var(--txt2);flex:1;">${sl.pos.x.toFixed(1)}, ${sl.pos.y.toFixed(1)}, ${sl.pos.z.toFixed(1)}</span>
+            <button class="btn btn-ok" style="padding:2px 7px;font-size:10px;" onclick="loadSl(${sl.id})">Go</button>
+            <button style="border:none;background:none;color:var(--danger);cursor:pointer;font-size:16px;padding:0 3px;" onclick="clrSl(${sl.id})">×</button>`
+          :`<span style="font-size:10px;color:var(--txt3);font-style:italic;">empty — tap Save to store</span>`}
+      </div>
+    </div>`).join('');
+}
+function saveSl(id){
+  const sl=slots.find(s=>s.id===id);
+  slots=slots.map(s=>s.id===id?{...s,pos:{...pos}}:s);
+  addLog(`Saved "${sl.name}" → X:${pos.x.toFixed(2)} Y:${pos.y.toFixed(2)} Z:${pos.z.toFixed(2)}`,'ok');
+  sendCmd('SAVE:'+id); renderSlots();
+}
+function loadSl(id){
+  const sl=slots.find(s=>s.id===id); if(!sl?.pos) return;
+  pos={...sl.pos}; renderPos();
+  sendCmd('LOAD:'+id); sendCmd(`GOTO:${sl.pos.x},${sl.pos.y},${sl.pos.z}`);
+  addLog(`Loaded "${sl.name}"`,'info');
+}
+function clrSl(id){ slots=slots.map(s=>s.id===id?{...s,pos:null}:s); addLog('Cleared slot '+id,'info'); renderSlots(); }
+function addSlot(){ slots.push({id:nextSid++,name:'Slot '+(slots.length+1),pos:null}); renderSlots(); }
+function renSl(id){
+  const sl=slots.find(s=>s.id===id);
+  const n=prompt('Rename slot:',sl.name);
+  if(n){ slots=slots.map(s=>s.id===id?{...s,name:n}:s); renderSlots(); }
+}
+
+// ─── Sequential mode ──────────────────────────────────────────────────────────
+function renderSeq(){
+  const el=document.getElementById('seqlist'), rb=document.getElementById('srbtn'), cb=document.getElementById('scbtn');
+  el.innerHTML=seq.length===0
+    ?'<div style="font-size:12px;color:var(--txt3);text-align:center;padding:1rem 0;">No steps queued</div>'
+    :seq.map((s,i)=>`
+      <div class="seq-item${seqIdx===i?' active':''}">
+        <span style="font-weight:500;min-width:22px;color:var(--txt2);">#${i+1}</span>
+        <span style="font-family:monospace;flex:1;font-size:12px;display:flex;gap:8px;">
+          <span style="color:var(--ok);">F${s.f}</span>
+          <span style="color:var(--danger);">B${s.b}</span>
+          <span style="color:var(--info);">G${s.y}</span>
+        </span>
+        ${seqIdx===i?'<span style="font-size:10px;color:var(--info);font-weight:500;">▶</span>':''}
+        ${!seqRunning?`<button style="border:none;background:none;color:var(--danger);cursor:pointer;font-size:16px;padding:0 3px;" onclick="rmSeq(${s.id})">×</button>`:''}
+      </div>`).join('');
+  rb.textContent=seqRunning?'⬛ Stop':`▶ Run (${seq.length} steps)`;
+  rb.className='btn '+(seqRunning?'btn-danger':'btn-ok');
+  rb.disabled=(!seq.length&&!seqRunning);
+  cb.style.display=(!seqRunning&&seq.length)?'':'none';
+}
+function addSeqIn(){
+  const f=parseInt(document.getElementById('sf').value)||0;
+  const b=parseInt(document.getElementById('sb').value)||0;
+  const y=parseInt(document.getElementById('sy').value)||0;
+  seq.push({id:Date.now(),f,b,y});
+  addLog(`Seq+ → F${f}  B${b}  G${y}`,'info');
+  renderSeq();
+}
+function rmSeq(id){ seq=seq.filter(s=>s.id!==id); renderSeq(); }
+function clrSeq(){ seq=[]; seqIdx=-1; renderSeq(); }
+async function toggleSeq(){
+  if(seqRunning){ seqAbort=true; seqRunning=false; seqIdx=-1; sendCmd('STOP'); addLog('Sequence aborted.','warn'); renderSeq(); return; }
+  if(!seq.length) return;
+  seqAbort=false; seqRunning=true; addLog(`Sequence started — ${seq.length} step(s)`,'info'); renderSeq();
+  for(let i=0;i<seq.length;i++){
+    if(seqAbort) break;
+    seqIdx=i; renderSeq();
+    const p=seq[i];
+    if(p.f) { sendCmd('F'+p.f); await new Promise(r=>setTimeout(r,900)); }
+    if(p.b) { sendCmd('B'+p.b); await new Promise(r=>setTimeout(r,900)); }
+    if(p.y) { sendCmd('G'+p.y); await new Promise(r=>setTimeout(r,900)); }
+  }
+  if(!seqAbort) addLog('Sequence complete ✓','ok');
+  seqRunning=false; seqIdx=-1; renderSeq();
+}
+
+// ─── Init ─────────────────────────────────────────────────────────────────────
+renderPos(); renderSlots(); renderSeq();
+addLog('Ready. Tap "Connect via BT" to begin.','info');
+</script>
+</body>
+</html>
